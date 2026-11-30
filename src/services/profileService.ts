@@ -1,7 +1,9 @@
+import { Directory, File, Paths } from "expo-file-system";
 import { supabase } from "../../supabase";
 import type { AppUser } from "../../store/useAppStore";
 
 export const AVATAR_BUCKET = "avatars";
+const LOCAL_AVATARS_DIR = "avatars";
 
 export interface PendingProfileSync {
   fullName?: string;
@@ -21,6 +23,41 @@ const AVATAR_MIME: Record<string, string> = {
 const isRemoteUrl = (value?: string) =>
   !!value && (value.startsWith("http://") || value.startsWith("https://"));
 
+const getExtension = (uri: string): string => {
+  const cleanUri = uri.split("?")[0] || "";
+  const rawExt = (cleanUri.split(".").pop() || "jpg").toLowerCase();
+  return rawExt === "jpeg" ? "jpg" : rawExt;
+};
+
+/**
+ * Copies a picked/temporary local image into a persistent directory under
+ * `Paths.document` so it survives cache eviction and offline retries.
+ */
+export async function persistAvatarLocally(
+  sourceUri: string,
+  userId?: string,
+): Promise<string> {
+  if (!sourceUri || isRemoteUrl(sourceUri)) {
+    return sourceUri;
+  }
+
+  const avatarsDir = new Directory(Paths.document, LOCAL_AVATARS_DIR);
+  if (!avatarsDir.exists) {
+    avatarsDir.create({ intermediates: true });
+  }
+
+  const ext = getExtension(sourceUri);
+  const safePrefix = userId ? `${userId}-` : "";
+  const destFile = new File(
+    avatarsDir,
+    `${safePrefix}avatar-${Date.now()}.${ext}`,
+  );
+  const sourceFile = new File(sourceUri);
+
+  sourceFile.copy(destFile);
+  return destFile.uri;
+}
+
 /**
  * Uploads a local image to the avatars bucket and returns its public URL.
  * Throws on failure so callers can queue a retry.
@@ -29,9 +66,9 @@ export async function uploadAvatar(
   userId: string,
   localUri: string,
 ): Promise<string> {
-  const ext = (localUri.split(".").pop() || "jpg").toLowerCase();
+  const ext = getExtension(localUri);
   const type = AVATAR_MIME[ext] || "image/jpeg";
-  const path = `${userId}/avatar-${Date.now()}.${ext === "jpeg" ? "jpg" : ext}`;
+  const path = `${userId}/avatar-${Date.now()}.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(AVATAR_BUCKET)

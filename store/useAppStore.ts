@@ -529,18 +529,20 @@ export const useAppStore = create<AppState>((set, get) => {
 
     themePreference: initialThemePreference,
     isDarkMode: initialDark,
+    systemIsDarkMode: initialSystemIsDarkMode,
     setThemePreference: (preference) =>
-      set((state) => {
+      set(() => {
+        const currentSystemDark = Appearance.getColorScheme() === "dark";
         storage.set("theme_preference", preference);
         storage.remove("dark_mode");
         return {
           themePreference: preference,
+          systemIsDarkMode: currentSystemDark,
           isDarkMode:
             preference === "dark" ||
-            (preference === "system" && state.systemIsDarkMode),
+            (preference === "system" && currentSystemDark),
         };
       }),
-    systemIsDarkMode: initialSystemIsDarkMode,
     setSystemIsDarkMode: (isDarkMode) =>
       set((state) => {
         const resolvedDarkMode =
@@ -559,7 +561,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     language: storedLanguage,
     setLanguage: (lang) =>
-      set((state) => {
+      set(() => {
         storage.set("language", lang);
         i18n.changeLanguage(lang);
         return { language: lang };
@@ -950,9 +952,18 @@ export const useAppStore = create<AppState>((set, get) => {
           return habit;
         });
         storage.set(habitStorageKey(uid), JSON.stringify(updatedAllHabits));
-        if (wasCompleted) {
-          cancelNotification(id).catch(() => {});
+
+        const target = updatedAllHabits.find((h) => h.id === id);
+        if (target && wasCompleted) {
+          const todayStr = new Date().toDateString();
+          const reminderStr = target.reminderTime
+            ? new Date(target.reminderTime).toDateString()
+            : null;
+          if (reminderStr === todayStr) {
+            cancelNotification(id).catch(() => {});
+          }
         }
+
         return {
           allHabits: updatedAllHabits,
           habits: filterByUserAndMode(updatedAllHabits, uid, state.mode),
@@ -962,9 +973,7 @@ export const useAppStore = create<AppState>((set, get) => {
       set((state) => {
         const uid = getUserId(state.user);
         const updatedAllHabits = state.allHabits.map((habit) =>
-          habit.id === id
-            ? { ...habit, streak: 0, lastCompletedDate: undefined }
-            : habit,
+          habit.id === id ? { ...habit, streak: 0 } : habit,
         );
         storage.set(habitStorageKey(uid), JSON.stringify(updatedAllHabits));
         return {
@@ -972,77 +981,59 @@ export const useAppStore = create<AppState>((set, get) => {
           habits: filterByUserAndMode(updatedAllHabits, uid, state.mode),
         };
       }),
-    cancelPastDueNotifications: () => {
-      const state = get();
-      const now = new Date();
-      state.allTasks
-        .filter((t) => t.reminderTime && new Date(t.reminderTime) <= now)
-        .forEach((t) => cancelNotification(t.id).catch(() => {}));
-    },
-    checkAndResetDailyHabits: () => {
-      const today = new Date().toDateString();
-      const lastChecked = storage.getString("last-checked-date");
-
-      // Only run once per calendar day
-      if (lastChecked === today) {
-        return;
-      }
-
+    checkAndResetDailyHabits: () =>
       set((state) => {
         const uid = getUserId(state.user);
-        // Calculate yesterday for streak maintenance check
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        const yesterdayStr = yesterday.toDateString();
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const todayTime = today.getTime();
+        const yesterdayTime = todayTime - 24 * 60 * 60 * 1000;
 
+        let changed = false;
         const updatedAllHabits = state.allHabits.map((habit) => {
-          // Check if habit was completed yesterday (streak maintenance)
-          const wasCompletedYesterday = habit.lastCompletedDate
-            ? new Date(habit.lastCompletedDate).toDateString() === yesterdayStr
-            : false;
+          if (!habit.lastCompletedDate) return habit;
+          const last = new Date(habit.lastCompletedDate);
+          last.setHours(0, 0, 0, 0);
+          const lastTime = last.getTime();
 
-          if (wasCompletedYesterday) {
-            // Habit was completed yesterday, maintain streak and clear for new day
-            return {
-              ...habit,
-              lastCompletedDate: undefined,
-            };
-          } else {
-            // Habit was not completed recently, reset streak
-            return {
-              ...habit,
-              streak: 0,
-              lastCompletedDate: undefined,
-            };
+          if (lastTime < yesterdayTime && habit.streak > 0) {
+            changed = true;
+            return { ...habit, streak: 0 };
           }
+          return habit;
         });
 
-        // Persist changes
-        storage.set(habitStorageKey(uid), JSON.stringify(updatedAllHabits));
-        storage.set("last-checked-date", today);
-
-        return {
-          allHabits: updatedAllHabits,
-          habits: filterByUserAndMode(updatedAllHabits, uid, state.mode),
-        };
+        if (changed) {
+          storage.set(habitStorageKey(uid), JSON.stringify(updatedAllHabits));
+          return {
+            allHabits: updatedAllHabits,
+            habits: filterByUserAndMode(updatedAllHabits, uid, state.mode),
+          };
+        }
+        return state;
+      }),
+    cancelPastDueNotifications: () => {
+      const state = get();
+      const now = Date.now();
+      state.allTasks.forEach((task) => {
+        if (task.reminderTime && new Date(task.reminderTime).getTime() < now) {
+          cancelNotification(task.id).catch(() => {});
+        }
       });
     },
   };
 });
 
-// ───── Connectivity → offline-first profile sync ─────
-// Tracks reachability globally and flushes queued profile edits as soon as
-// the device comes back online (also covers the initial app start).
-NetInfo.fetch().then((state) => {
-  useAppStore.setState({ isOnline: state.isConnected === true });
-});
+// Listen to network changes to sync offline profile edits
 NetInfo.addEventListener((state) => {
-  const online = state.isConnected === true;
-  const store = useAppStore.getState();
-  if (online !== store.isOnline) {
-    store.setOnline(online);
-  }
+  const online = Boolean(state.isConnected && state.isInternetReachable !== false);
+  useAppStore.getState().setOnline(online);
   if (online) {
-    store.syncPendingProfile();
+    useAppStore.getState().syncPendingProfile();
   }
+});
+
+// Listen to OS theme changes so "system" mode updates immediately
+Appearance.addChangeListener(({ colorScheme }) => {
+  useAppStore.getState().setSystemIsDarkMode(colorScheme === "dark");
 });

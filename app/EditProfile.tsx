@@ -13,6 +13,7 @@ import { ArrowRight, Camera, CheckCircle2, WifiOff } from "@/src/components/icon
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useAppStore, type AppUser } from "../store/useAppStore";
+import { persistAvatarLocally } from "../src/services/profileService";
 import { useTranslation } from "react-i18next";
 import { useModeTheme, useModeClasses } from "@/src/theme";
 
@@ -41,7 +42,7 @@ export default function EditProfile() {
   const [saving, setSaving] = useState(false);
 
   const avatarUri = avatarLocalUri || user?.avatarUrl;
-  const canSave = fullName.trim().length > 0 && !saving;
+  const canSave = fullName.trim().length > 0 && !saving && !picking;
 
   const iconColor = isDarkMode ? palette.accentText : palette.header;
   const iconCircleBg = isDarkMode ? mc.darkAccentSoft : mc.accentSoft;
@@ -85,7 +86,11 @@ export default function EditProfile() {
         quality: 0.7,
       });
       if (!result.canceled && result.assets[0]) {
-        setAvatarLocalUri(result.assets[0].uri);
+        const persistentUri = await persistAvatarLocally(
+          result.assets[0].uri,
+          user?.id,
+        );
+        setAvatarLocalUri(persistentUri);
       }
     } finally {
       setPicking(false);

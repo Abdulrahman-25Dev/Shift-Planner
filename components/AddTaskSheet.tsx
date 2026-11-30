@@ -1,7 +1,16 @@
 import React, { useCallback, useMemo, useState, forwardRef } from "react";
-import { View, TouchableOpacity, Pressable } from "react-native";
-import Text from "@/src/components/ScaledText";
-import { CheckCircle2, Clock10, RefreshCw, Calendar } from "@/src/components/icons";
+import {
+  View,
+  Text as RNText,
+  TouchableOpacity,
+  Pressable,
+} from "react-native";
+import {
+  CheckCircle2,
+  Clock10,
+  RefreshCw,
+  Calendar,
+} from "@/src/components/icons";
 import BottomSheet, {
   BottomSheetView,
   BottomSheetBackdrop,
@@ -15,18 +24,19 @@ import DateSheet from "../components/DateSheet";
 import TimeSheet from "../components/TimeSheet";
 
 export const AddTaskSheet = forwardRef(
-  (props: any, ref: React.Ref<BottomSheetModal>) => {
-    const [type, setType] = useState<"task" | "habit">("task"); // التحكم بنوع الإضافة
+  (_props: any, ref: React.Ref<BottomSheetModal>) => {
+    const [type, setType] = useState<"task" | "habit">("task");
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
-    const [descHeight, setDescHeight] = useState(0);
+    const [showDescription, setShowDescription] = useState(false);
     const [priority, setPriority] = useState<"low" | "medium" | "high" | "none">(
       "none",
     );
-    const { t } = useTranslation();
 
+    const { t } = useTranslation();
     const dateSheetRef = React.useRef<BottomSheetModal>(null);
     const timeSheetRef = React.useRef<BottomSheetModal>(null);
+
     const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [selectedTime, setSelectedTime] = useState<string>(
       new Date().toLocaleTimeString("en-US", {
@@ -35,16 +45,17 @@ export const AddTaskSheet = forwardRef(
         hour12: true,
       }),
     );
-    const [repeatType, setRepeatType] = useState<"daily" | "weekly" | "custom" | undefined>();
+    const [repeatType, setRepeatType] = useState<
+      "daily" | "weekly" | "custom" | undefined
+    >();
     const [repeatDays, setRepeatDays] = useState<string[] | undefined>();
+
     const { addTask, addHabit, isDarkMode, language } = useAppStore();
     const { palette } = useModeTheme();
     const mc = useModeClasses();
 
-    // نقاط التوقف: 50% من الشاشة أو 85%
-    const snapPoints = useMemo(() => ["85%"], []);
+    const snapPoints = useMemo(() => ["70%"], []);
 
-    // إضافة خلفية مظلمة عند فتح الشيت (Backdrop)
     const renderBackdrop = useCallback(
       (props: any) => (
         <BottomSheetBackdrop
@@ -56,74 +67,211 @@ export const AddTaskSheet = forwardRef(
       [],
     );
 
-    const inputBg = isDarkMode
-      ? `${mc.darkAccentSoft} ${mc.textHeader}`
-      : `${mc.accentSoft} ${mc.textHeader}`;
-    const labelText = isDarkMode ? mc.darkInteractiveText : "text-gray-500";
-    const activePill = isDarkMode ? mc.darkInteractive : mc.headerBg;
-    const activePillText = isDarkMode ? mc.textHeader : "text-white";
-    const pillTrack = isDarkMode ? mc.darkAccentSoft : "bg-gray-100";
-    const unselectedPill = isDarkMode
-      ? `${mc.darkInteractiveBorder30} ${mc.darkAccentSoft}`
-      : `${mc.accentBorder} ${mc.accentBg30}`;
-    const iconColor = palette.accentText;
+    const lightAccentColor =
+      palette.accent && palette.accent !== "#0F172A"
+        ? palette.accent
+        : "#059669";
+
+    const activeColor = isDarkMode ? palette.interactive : lightAccentColor;
+    const onActiveDarkColor = palette.onInteractive || "#042F2E";
+
+    const tabLabelColor = isDarkMode ? "#F8FAFC" : "#000000";
+    const tabIconColor = isDarkMode ? "#F8FAFC" : "#000000";
+
+    const glassFieldStyle = useMemo(
+      () => ({
+        backgroundColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.06)"
+          : "rgba(255, 255, 255, 0.92)",
+        borderWidth: 1,
+        borderColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.14)"
+          : "rgba(0, 0, 0, 0.12)",
+        borderTopColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.24)"
+          : "rgba(255, 255, 255, 1)",
+      }),
+      [isDarkMode],
+    );
+
+    const glassTrackStyle = useMemo(
+      () => ({
+        backgroundColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.05)"
+          : "rgba(0, 0, 0, 0.06)",
+        borderWidth: 1,
+        borderColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.1)"
+          : "rgba(0, 0, 0, 0.08)",
+      }),
+      [isDarkMode],
+    );
+
+    const activePillStyle = useMemo(
+      () => ({
+        backgroundColor: activeColor,
+        borderWidth: 1,
+        borderColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.22)"
+          : "rgba(255, 255, 255, 0.35)",
+      }),
+      [activeColor, isDarkMode],
+    );
+
+    const textColorStyle = useMemo(
+      () => ({
+        color: isDarkMode ? "#F8FAFC" : "#000000",
+      }),
+      [isDarkMode],
+    );
+
+    const placeholderColor = isDarkMode
+      ? "rgba(226, 232, 240, 0.65)"
+      : "rgba(0, 0, 0, 0.65)";
+
+    const iconColor = isDarkMode ? palette.accentText : "#000000";
+
+    const resetForm = () => {
+      setTitle("");
+      setDescription("");
+      setShowDescription(false);
+      setPriority("none");
+      setSelectedDate(new Date());
+      setRepeatType(undefined);
+      setRepeatDays(undefined);
+      setSelectedTime(
+        new Date().toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        }),
+      );
+    };
+
+    const handleCreate = () => {
+      if (!title.trim()) return;
+
+      const combinedDate = new Date(selectedDate);
+      if (selectedTime) {
+        const [hourText, minuteText] = selectedTime.split(":");
+        const hour = parseInt(hourText, 10);
+        const minute = parseInt(minuteText, 10);
+        if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
+          combinedDate.setHours(hour, minute, 0, 0);
+        }
+      }
+
+      if (type === "task") {
+        addTask({
+          title: title.trim(),
+          description: description.trim(),
+          completed: false,
+          priority,
+          dueDate: combinedDate.getTime(),
+          reminderTime: combinedDate.toISOString(),
+        });
+      } else {
+        addHabit({
+          title: title.trim(),
+          description: description.trim(),
+          streak: 0,
+          priority,
+          reminderTime: combinedDate.toISOString(),
+          repeatType,
+          repeatDays,
+        });
+      }
+
+      resetForm();
+      (ref as React.RefObject<BottomSheet>)?.current?.close();
+    };
+
+    const formattedShortDate = selectedDate.toLocaleDateString(
+      language === "ar" ? "ar-SA" : "en-US",
+      {
+        day: "numeric",
+        month: "short",
+      },
+    );
 
     return (
       <BottomSheet
         ref={ref}
-        index={-1} // مخفي في البداية
+        index={-1}
         snapPoints={snapPoints}
         enablePanDownToClose
         backdropComponent={renderBackdrop}
         backgroundStyle={{
-          borderRadius: 40,
-          backgroundColor: isDarkMode ? palette.card : "#FFFFFF",
+          borderRadius: 36,
+          backgroundColor: isDarkMode ? "#0B1918" : "#F4F8F7",
         }}
-        handleIndicatorStyle={{ backgroundColor: "#E5E7EB", width: 50 }}
+        handleIndicatorStyle={{
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.25)"
+            : "rgba(0,0,0,0.25)",
+          width: 44,
+        }}
       >
-        <BottomSheetView className="p-4">
-          {/* 1. السويتش (مبدل مهمة/عادة) */}
+        <BottomSheetView className="px-5 pt-2 pb-6">
+          {/* 1. مبدل مهمة / عادة */}
           <View
-            className={`flex-row p-1.5 rounded-2xl mb-6 ${pillTrack}`}
+            className="flex-row p-1 rounded-2xl mb-4"
+            style={glassTrackStyle}
           >
             <TouchableOpacity
               onPress={() => setType("task")}
-              className={`flex-1 py-3 gap-2 rounded-xl items-center justify-center flex-row space-x-2 ${type === "task" ? activePill : ""}`}
+              className="flex-1 py-2.5 gap-2 rounded-xl items-center justify-center flex-row"
+              style={type === "task" ? activePillStyle : undefined}
             >
-              <Text
-                className={`font-bold ${type === "task" ? activePillText : "text-gray-400"}`}
+              <RNText
+                className="font-bold text-sm"
+                style={{
+                  color:
+                    type === "task" && isDarkMode
+                      ? onActiveDarkColor
+                      : tabLabelColor,
+                }}
               >
                 {t("add.task")}
-              </Text>
+              </RNText>
               <CheckCircle2
-                size={20}
-                color={type === "task" ? (isDarkMode ? palette.onInteractive : "#FFFFFF") : "#9CA3AF"}
+                size={18}
+                color={
+                  type === "task" && isDarkMode
+                    ? onActiveDarkColor
+                    : tabIconColor
+                }
               />
             </TouchableOpacity>
+
             <TouchableOpacity
               onPress={() => setType("habit")}
-              className={`flex-1 py-3 gap-2 rounded-xl items-center justify-center flex-row space-x-3 ${type === "habit" ? activePill : ""}`}
+              className="flex-1 py-2.5 gap-2 rounded-xl items-center justify-center flex-row"
+              style={type === "habit" ? activePillStyle : undefined}
             >
-              <Text
-                className={`font-bold ${type === "habit" ? activePillText : "text-gray-400"}`}
+              <RNText
+                className="font-bold text-sm"
+                style={{
+                  color:
+                    type === "habit" && isDarkMode
+                      ? onActiveDarkColor
+                      : tabLabelColor,
+                }}
               >
                 {t("add.habit")}
-              </Text>
+              </RNText>
               <RefreshCw
-                size={20}
-                color={type === "habit" ? (isDarkMode ? palette.onInteractive : "#FFFFFF") : "#9CA3AF"}
+                size={18}
+                color={
+                  type === "habit" && isDarkMode
+                    ? onActiveDarkColor
+                    : tabIconColor
+                }
               />
             </TouchableOpacity>
           </View>
 
-          {/* 2. حقل الإدخال */}
-          <Text
-            className={`font-bold px-3 mb-1 ml-1 ${labelText} ${language === "ar" ? "text-left" : "text-right"}`}
-          >
-            {type === "task"
-              ? t("details.title task")
-              : t("details.title habit")}
-          </Text>
+          {/* 2. حقل العنوان */}
           <BottomSheetTextInput
             value={title}
             onChangeText={setTitle}
@@ -132,212 +280,123 @@ export const AddTaskSheet = forwardRef(
                 ? t("details.task title placeholder")
                 : t("details.habit title placeholder")
             }
-            className={`p-3 rounded-2xl ${inputBg} font-bold mb-4`}
-            placeholderTextColor="#9CA3AF"
+            className="px-4 py-3.5 rounded-2xl font-bold text-base mb-3"
+            style={[glassFieldStyle, textColorStyle]}
+            placeholderTextColor={placeholderColor}
           />
 
-          {/* 3. القسم المتغير (وصف المهمة | وصف العادة) */}
-          <Text
-            className={`font-bold px-3 mb-1 ml-1 ${labelText} ${language === "ar" ? "text-left" : "text-right"}`}
-          >
-            {type === "task"
-              ? t("details.description task")
-              : t("details.description habit")}
-          </Text>
-          <BottomSheetTextInput
-            value={description}
-            onChangeText={setDescription}
-            placeholder={
-              type === "task"
-                ? t("details.description task placeholder")
-                : t("details.description habit placeholder")
-            }
-            multiline
-            textAlignVertical="top"
-            onContentSizeChange={(e) =>
-              setDescHeight(e.nativeEvent.contentSize.height)
-            }
-            style={{ minHeight: 48, height: Math.max(48, descHeight) }}
-            className={`p-3 rounded-2xl ${inputBg} font-bold mb-4`}
-            placeholderTextColor="#9CA3AF"
-          />
-
-          <View
-            className={`flex-row justify-between items-center rounded-2xl p-3 mb-4 ${
-              isDarkMode ? mc.darkAccentSoft : mc.accentSoft
-            }`}
-          >
-            <View className="flex-1 pr-2">
-              <Text
-                className={`text-sm mb-1 ${labelText} ${language === "ar" ? "text-left" : "text-right"}`}
-              >
-                {t("add.Selected date")}
-              </Text>
-              <Text
-                className={`font-bold text-center ${isDarkMode ? "text-gray-100" : "text-gray-800"}`}
-              >
-                {selectedDate.toLocaleDateString("en-US", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </Text>
-            </View>
-            <View
-              className={`flex-1 pl-2 border-l ${
-                isDarkMode ? mc.darkInteractiveBorder40 : mc.accentBorderFull
-              }`}
+          {/* 3. حقل الوصف أو زر إظهاره */}
+          {showDescription || description.length > 0 ? (
+            <BottomSheetTextInput
+              value={description}
+              onChangeText={setDescription}
+              placeholder={
+                type === "task"
+                  ? t("details.description task placeholder")
+                  : t("details.description habit placeholder")
+              }
+              multiline
+              className="px-4 py-3 rounded-2xl font-medium text-sm mb-3"
+              style={[glassFieldStyle, textColorStyle]}
+              placeholderTextColor={placeholderColor}
+            />
+          ) : (
+            <TouchableOpacity
+              onPress={() => setShowDescription(true)}
+              className="self-start px-3.5 py-2 rounded-xl mb-3"
+              style={glassFieldStyle}
             >
-              <Text
-                className={`text-sm mb-1 ${labelText} ${language === "ar" ? "text-left" : "text-right"}`}
+              <RNText className="text-xs font-bold" style={textColorStyle}>
+                +{" "}
+                {type === "task"
+                  ? t("details.description task")
+                  : t("details.description habit")}
+              </RNText>
+            </TouchableOpacity>
+          )}
+
+          {/* 4. التاريخ والوقت */}
+          <View className="flex-row gap-2.5 mb-3">
+            <Pressable
+              onPress={() => dateSheetRef.current?.present()}
+              className="flex-1 flex-row items-center justify-center gap-2 py-3 px-3 rounded-2xl"
+              style={glassFieldStyle}
+            >
+              <Calendar size={18} color={iconColor} />
+              <RNText
+                numberOfLines={1}
+                className="font-bold text-xs"
+                style={textColorStyle}
               >
-                {t("add.Selected time")}
-              </Text>
-              <Text
-                className={`font-bold text-center ${isDarkMode ? "text-gray-100" : "text-gray-800"}`}
+                {formattedShortDate}
+              </RNText>
+            </Pressable>
+
+            <Pressable
+              onPress={() => timeSheetRef.current?.present()}
+              className="flex-1 flex-row items-center justify-center gap-2 py-3 px-3 rounded-2xl"
+              style={glassFieldStyle}
+            >
+              <Clock10 size={18} color={iconColor} />
+              <RNText
+                numberOfLines={1}
+                className="font-bold text-xs"
+                style={textColorStyle}
               >
                 {selectedTime}
-              </Text>
-            </View>
+              </RNText>
+            </Pressable>
           </View>
-          {/* 3. اختيار الأولوية */}
-          {(type === "task" || type === "habit") && (
-            <View className="mb-3">
-              <Text
-                className={`font-bold px-3 mb-1 ml-1 ${labelText} ${language === "ar" ? "text-left" : "text-right"}`}
-              >
-                {t("details.select priority")}
-              </Text>
-              <View className="flex-row justify-between">
-                {[
-                  { value: "none", label: t("priority.none") },
-                  { value: "low", label: t("priority.low") },
-                  { value: "medium", label: t("priority.medium") },
-                  { value: "high", label: t("priority.high") },
-                ].map((item) => (
-                  <TouchableOpacity
-                    key={item.value}
-                    onPress={() =>
-                      setPriority(item.value as "low" | "medium" | "high" | "none")
+
+          {/* 5. الأولوية */}
+          <View className="flex-row justify-between gap-1.5 mb-4">
+            {[
+              { value: "none", label: t("priority.none") },
+              { value: "low", label: t("priority.low") },
+              { value: "medium", label: t("priority.medium") },
+              { value: "high", label: t("priority.high") },
+            ].map((item) => {
+              const isSelected = priority === item.value;
+              return (
+                <TouchableOpacity
+                  key={item.value}
+                  onPress={() =>
+                    setPriority(
+                      item.value as "low" | "medium" | "high" | "none",
+                    )
+                  }
+                  className="flex-1 py-2 rounded-xl items-center"
+                  style={isSelected ? activePillStyle : glassFieldStyle}
+                >
+                  <RNText
+                    numberOfLines={1}
+                    className="text-xs font-bold"
+                    style={
+                      isSelected ? { color: "#000000" } : textColorStyle
                     }
-                    className={`flex-1 px-3 py-2 mx-1 rounded-2xl items-center border ${
-                      priority === item.value
-                        ? `border-transparent ${activePill}`
-                        : unselectedPill
-                    }`}
                   >
-                    <Text
-                      className={`text-xs ${priority === item.value ? activePillText : isDarkMode ? mc.darkInteractiveText : "text-gray-600"}`}
-                    >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
+                    {item.label}
+                  </RNText>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-          {/* 4. القسم المتغير (تاريخ للمهمة | أيقونة للعادة) */}
-          {(type === "task" || type === "habit") && (
-            <View className="flex-row gap-3 mb-6">
-              <Pressable
-                onPress={() => dateSheetRef.current?.present()}
-                className={`flex-1 gap-2 p-3 rounded-2xl items-center justify-center ${
-                  isDarkMode ? mc.darkAccentSoft : mc.accentSoft
-                }`}
-              >
-                <Calendar size={20} color={iconColor} />
-                <Text
-                  className={`font-bold text-center ${isDarkMode ? mc.darkInteractiveText : mc.textHeader}`}
-                >
-                  {t("add.Set date")}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => timeSheetRef.current?.present()}
-                className={`flex-1 gap-2 p-3 rounded-2xl items-center justify-center ${
-                  isDarkMode ? mc.darkAccentSoft : mc.accentSoft
-                }`}
-              >
-                <Clock10 size={20} color={iconColor} />
-                <Text
-                  className={`font-bold text-center ${isDarkMode ? mc.darkInteractiveText : mc.textHeader}`}
-                >
-                  {t("add.Set time")}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-
-          {/* 4. زر الحفظ */}
+          {/* 6. زر الإضافة */}
           <TouchableOpacity
-            onPress={() => {
-              if (title.trim()) {
-                if (type === "task") {
-                  const dueDate = new Date(selectedDate);
-                  if (selectedTime) {
-                    const [hourText, minuteText] = selectedTime.split(":");
-                    const hour = parseInt(hourText, 10);
-                    const minute = parseInt(minuteText, 10);
-                    if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
-                      dueDate.setHours(hour, minute, 0, 0);
-                    }
-                  }
-
-                  addTask({
-                    title: title.trim(),
-                    description: description.trim(),
-                    completed: false,
-                    priority,
-                    dueDate: dueDate.getTime(),
-                    reminderTime: dueDate.toISOString(),
-                  });
-                } else {
-                  // Build a reminder datetime from selected date + selected time
-                  const reminderDate = new Date(selectedDate);
-                  if (selectedTime) {
-                    const [hourText, minuteText] = selectedTime.split(":");
-                    const hour = parseInt(hourText, 10);
-                    const minute = parseInt(minuteText, 10);
-                    if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
-                      reminderDate.setHours(hour, minute, 0, 0);
-                    }
-                  }
-
-                  addHabit({
-                    title: title.trim(),
-                    description: description.trim(),
-                    streak: 0,
-                    priority,
-                    reminderTime: reminderDate.toISOString(),
-                    repeatType,
-                    repeatDays,
-                  });
-                }
-                setTitle("");
-                setDescription("");
-                setPriority("none");
-                setSelectedDate(new Date());
-                setRepeatType(undefined);
-                setRepeatDays(undefined);
-                setSelectedTime(
-                  new Date().toLocaleTimeString("en-US", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hour12: false,
-                  }),
-                );
-                (ref as React.RefObject<BottomSheet>)?.current?.close();
-              }
-            }}
-            className={`w-full py-4 rounded-[20px] items-center mt-4 ${activePill}`}
-            style={{ elevation: 5 }}
+            onPress={handleCreate}
+            className="w-full py-3.5 rounded-2xl items-center"
+            style={{ backgroundColor: activeColor, elevation: 4 }}
           >
-            <Text className={`${activePillText} font-black text-lg`}>
+            <RNText
+              className="font-black text-base"
+              style={{ color: "#000000" }}
+            >
               {type === "task" ? t("add.add task") : t("add.add habit")}
-            </Text>
+            </RNText>
           </TouchableOpacity>
         </BottomSheetView>
+
         <DateSheet
           ref={dateSheetRef}
           type={type}
@@ -350,6 +409,7 @@ export const AddTaskSheet = forwardRef(
             }
           }}
         />
+
         <TimeSheet
           ref={timeSheetRef}
           initialTimeValue={selectedTime}
@@ -361,4 +421,5 @@ export const AddTaskSheet = forwardRef(
     );
   },
 );
+
 AddTaskSheet.displayName = "AddTaskSheet";

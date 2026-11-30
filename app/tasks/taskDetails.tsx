@@ -1,4 +1,10 @@
-import React, { forwardRef, useMemo, useCallback, useState } from "react";
+import React, {
+  forwardRef,
+  useMemo,
+  useCallback,
+  useState,
+  useEffect,
+} from "react";
 import {
   View,
   TextInput,
@@ -12,7 +18,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetTextInput,
 } from "@gorhom/bottom-sheet";
-import { Task, Priority, useAppStore } from "../../store/useAppStore"; // تأكد من مسار الستور
+import { Task, Priority, useAppStore } from "../../store/useAppStore";
 import { Ionicons, Calendar, Clock, Flame } from "@/src/components/icons";
 import { LinearGradient } from "expo-linear-gradient";
 import DateSheet from "../../components/DateSheet";
@@ -35,8 +41,9 @@ const getLast14Days = (): Date[] => {
     date.setDate(today.getDate() - i);
     days.push(date);
   }
-  return days; // Index 13 is ALWAYS Today
+  return days;
 };
+
 export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
   ({ itemId }, ref) => {
     const {
@@ -53,7 +60,6 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
     const { palette } = useModeTheme();
     const mc = useModeClasses();
 
-    // 1. جلب البيانات والتعرف على النوع
     const task = useMemo(
       () => tasks.find((t) => t.id === itemId),
       [tasks, itemId],
@@ -63,7 +69,6 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
       [habits, itemId],
     );
 
-    // آخر 14 يومًا لرسم خريطة الإنجاز (GitHub-style heat map)
     const last14Days = useMemo(() => {
       const streakCount = habit?.streak ?? 0;
       const lit = Math.min(streakCount, 14);
@@ -72,7 +77,7 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
           key: d.toDateString(),
           status: i < lit ? "completed" : "skipped",
         }))
-        .reverse(); // Today first → far right in RTL, far left in LTR
+        .reverse();
     }, [habit]);
 
     const item = task || habit;
@@ -82,6 +87,11 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
     const timeSheetRef = React.useRef<BottomSheetModal>(null);
     const [deleteModalVisible, setDeleteModalVisible] = useState(false);
     const [descHeight, setDescHeight] = useState(48);
+    const [showDescription, setShowDescription] = useState(false);
+
+    useEffect(() => {
+      setShowDescription(Boolean(item?.description?.trim()));
+    }, [item?.id, item?.description]);
 
     const handleDelete = useCallback(() => {
       if (!item) return;
@@ -95,10 +105,8 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
       ref.current?.dismiss();
     }, [isHabit, item, removeHabit, removeTask, ref]);
 
-    // 2. إعدادات الشيت (Snap Points)
     const snapPoints = useMemo(() => ["88%"], []);
 
-    // 3. خلفية معتمة عند الفتح
     const renderBackdrop = useCallback(
       (props: any) => (
         <BottomSheetBackdrop
@@ -110,25 +118,93 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
       [],
     );
 
+    // أنماط الزجاج الشفاف المتناسقة مع الوضع الليلي والنهاري
+    const glassFieldStyle = useMemo(
+      () => ({
+        backgroundColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.06)"
+          : "rgba(255, 255, 255, 0.68)",
+        borderWidth: 1,
+        borderColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.14)"
+          : "rgba(15, 23, 42, 0.09)",
+        borderTopColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.24)"
+          : "rgba(255, 255, 255, 0.95)",
+      }),
+      [isDarkMode],
+    );
+
+    const activeGlassPillStyle = useMemo(
+      () => ({
+        backgroundColor: isDarkMode ? palette.interactive : palette.header,
+        borderWidth: 1,
+        borderColor: isDarkMode
+          ? "rgba(255, 255, 255, 0.22)"
+          : "rgba(255, 255, 255, 0.35)",
+      }),
+      [isDarkMode, palette.interactive, palette.header],
+    );
+
+    const activePillTextColor = isDarkMode ? palette.onInteractive : "#FFFFFF";
+
+    const textColorStyle = useMemo(
+      () => ({
+        color: isDarkMode ? "#F8FAFC" : "#0F172A",
+      }),
+      [isDarkMode],
+    );
+
+    const mutedTextStyle = useMemo(
+      () => ({
+        color: isDarkMode ? "rgba(248, 250, 252, 0.68)" : "rgba(15, 23, 42, 0.62)",
+      }),
+      [isDarkMode],
+    );
+
+    const placeholderColor = isDarkMode
+      ? "rgba(226, 232, 240, 0.58)"
+      : "rgba(15, 23, 42, 0.48)";
+
     if (!item) return null;
 
     const taskDueDate = !isHabit ? (item as Task).dueDate : undefined;
     const taskReminderTime = item.reminderTime;
 
+    const scheduleSource =
+      taskDueDate !== undefined
+        ? new Date(taskDueDate)
+        : taskReminderTime
+          ? new Date(taskReminderTime)
+          : null;
+    const validScheduleDate =
+      scheduleSource && !Number.isNaN(scheduleSource.getTime())
+        ? scheduleSource
+        : null;
+
+    const dateSummary = validScheduleDate
+      ? validScheduleDate.toLocaleDateString(
+          language === "ar" ? "ar-SA" : "en-US",
+          {
+            day: "numeric",
+            month: "short",
+          },
+        )
+      : t("task.noDate");
+
+    const timeSummary = validScheduleDate
+      ? validScheduleDate.toLocaleTimeString(
+          language === "ar" ? "ar-SA" : "en-US",
+          {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          },
+        )
+      : "";
+
     const accentText = isDarkMode ? mc.darkInteractiveText : mc.textHeader;
-    const inputBg = isDarkMode ? "bg-white/5" : "bg-slate-100";
-    const softBoxBg = inputBg;
-    const activePill = isDarkMode ? mc.darkInteractive : "";
-    const activePillStyle = {
-      backgroundColor: isDarkMode
-        ? `${palette.interactive}CC`
-        : palette.accent,
-    };
-    const activePillText = isDarkMode ? mc.textHeader : "text-slate-900";
-    const unselectedPill = isDarkMode
-      ? `${mc.darkInteractiveBorder30} ${mc.darkAccentSoft}`
-      : "border-slate-300 bg-transparent";
-    const iconColor = palette.accentText;
+    const iconColor = isDarkMode ? palette.accentText : palette.header;
 
     return (
       <BottomSheetModal
@@ -137,89 +213,109 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
         snapPoints={snapPoints}
         keyboardBehavior="fillParent"
         backgroundStyle={{
-          backgroundColor: isDarkMode ? palette.card : "#FFFFFF",
+          backgroundColor: isDarkMode ? "#0B1918" : "#F3F7F6",
           borderRadius: 40,
         }}
         backdropComponent={renderBackdrop}
-        handleIndicatorStyle={{ backgroundColor: "#E5E7EB" }}
+        handleIndicatorStyle={{
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.25)"
+            : "rgba(15,23,42,0.2)",
+          width: 44,
+        }}
         keyboardBlurBehavior="restore"
       >
         <BottomSheetView className="flex-1 p-6">
-          {/* الهيدر: العنوان مع أيقونة النوع */}
-          <View className="flex-row-reverse items-center justify-between mb-6">
-            <View className="flex-1">
-              <Text
-                className={
-                  " font-bold mb-3 text-left" +
-                  " " +
-                  accentText +
-                  (language === "ar" ? " text-left" : " text-right")
-                }
-              >
-                {isHabit ? t("details.title habit") : t("details.title task")}
-              </Text>
-              <TextInput
-                value={item.title}
-                onChangeText={(text) =>
-                  isHabit
-                    ? updateHabit(item.id, { title: text })
-                    : updateTask(item.id, { title: text })
-                }
-                className={`text-md font-black px-4 rounded-2xl border-0 ${inputBg}`}
-                style={{ color: isDarkMode ? "#F1F5F9" : "#1E293B" }}
-                placeholder={
-                  isHabit
-                    ? t("details.habit title placeholder")
-                    : t("details.task title placeholder")
-                }
-                placeholderTextColor={isDarkMode ? "#94A3B8" : "#64748B"}
-              />
-            </View>
-          </View>
-          {/* حقل الوصف */}
-          <View className="mb-6">
+          {/* العنوان */}
+          <View className="mb-5">
             <Text
-              className={
-                "  font-bold mb-2" +
-                " " +
-                accentText +
-                (language === "ar" ? " text-left" : " text-right")
-              }
+              className={`font-bold mb-2.5 ${accentText} ${
+                language === "ar" ? "text-left" : "text-right"
+              }`}
             >
-              {t("details.description " + (isHabit ? "habit" : "task"))}
+              {isHabit ? t("details.title habit") : t("details.title task")}
             </Text>
-            <BottomSheetTextInput
-              multiline
-              value={item.description}
+            <TextInput
+              value={item.title}
               onChangeText={(text) =>
                 isHabit
-                  ? updateHabit(item.id, { description: text })
-                  : updateTask(item.id, { description: text })
+                  ? updateHabit(item.id, { title: text })
+                  : updateTask(item.id, { title: text })
               }
-              onContentSizeChange={(e) =>
-                setDescHeight(e.nativeEvent.contentSize.height)
-              }
-              placeholder={t(
-                "details.description " +
-                  (isHabit ? "habit placeholder" : "task placeholder"),
-              )}
-              className={`p-4 text-md rounded-2xl border-0 font-semibold ${inputBg}`}
-              placeholderTextColor={isDarkMode ? "#94A3B8" : "#64748B"}
+              className="text-base font-black px-4 py-3.5 rounded-2xl"
               style={[
-                { minHeight: 48, height: Math.max(48, descHeight) },
-                { color: isDarkMode ? "#F1F5F9" : "#1E293B" },
+                glassFieldStyle,
+                textColorStyle,
+                { textAlign: language === "ar" ? "right" : "left" },
               ]}
-              textAlignVertical="top"
+              placeholder={
+                isHabit
+                  ? t("details.habit title placeholder")
+                  : t("details.task title placeholder")
+              }
+              placeholderTextColor={placeholderColor}
             />
           </View>
 
-          {/* قسم الستريك + سجل الإنجاز (يظهر فقط للعدات) */}
-          {isHabit && (
-            <View className={`p-4 rounded-2xl mb-6 ${softBoxBg}`}>
-              {/* العنوان + عداد الستريك المصغر */}
-              <View
-                className={`items-center justify-between mb-3 flex-row`}
+          {/* الوصف: مخفي افتراضياً إذا كان فارغاً ويظهر بزر زجاجي لإضافته */}
+          {showDescription ? (
+            <View className="mb-5">
+              <Text
+                className={`font-bold mb-2 ${accentText} ${
+                  language === "ar" ? "text-left" : "text-right"
+                }`}
               >
+                {t("details.description " + (isHabit ? "habit" : "task"))}
+              </Text>
+              <BottomSheetTextInput
+                multiline
+                autoFocus={!item.description?.trim()}
+                value={item.description}
+                onChangeText={(text) =>
+                  isHabit
+                    ? updateHabit(item.id, { description: text })
+                    : updateTask(item.id, { description: text })
+                }
+                onContentSizeChange={(e) =>
+                  setDescHeight(e.nativeEvent.contentSize.height)
+                }
+                placeholder={t(
+                  "details.description " +
+                    (isHabit ? "habit placeholder" : "task placeholder"),
+                )}
+                placeholderTextColor={placeholderColor}
+                className="px-4 py-3.5 text-sm rounded-2xl font-semibold"
+                style={[
+                  glassFieldStyle,
+                  textColorStyle,
+                  {
+                    minHeight: 48,
+                    height: Math.max(48, descHeight),
+                    textAlign: language === "ar" ? "right" : "left",
+                  },
+                ]}
+                textAlignVertical="top"
+              />
+            </View>
+          ) : (
+            <View className="mb-5">
+              <TouchableOpacity
+                onPress={() => setShowDescription(true)}
+                className="px-4 py-3 rounded-2xl items-center justify-center"
+                style={glassFieldStyle}
+              >
+                <Text className="text-xs font-bold" style={mutedTextStyle}>
+                  +{" "}
+                  {t("details.description " + (isHabit ? "habit" : "task"))}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* سجل الإنجاز للعادة */}
+          {isHabit && (
+            <View className="p-4 rounded-2xl mb-5" style={glassFieldStyle}>
+              <View className="items-center justify-between mb-3 flex-row">
                 <Text
                   className={`font-bold ${accentText} ${
                     language === "ar" ? "text-left" : "text-right"
@@ -229,7 +325,6 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
                 </Text>
               </View>
 
-              {/* خريطة الإنجاز: آخر 14 يومًا */}
               <View className="flex-row items-center gap-[3px]">
                 {last14Days.map((day) => {
                   if (day.status === "completed") {
@@ -264,7 +359,6 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
                 })}
               </View>
 
-              {/* عداد الستريك + رسالة التشجيع في صف واحد */}
               <View
                 className={`items-center justify-between mt-3 ${
                   language === "ar" ? "flex-row-reverse" : "flex-row"
@@ -276,7 +370,11 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
                     {habit.streak}
                   </Text>
                 </View>
-                <View className={`${language === "ar" ? "items-start" : "items-end"}`}>
+                <View
+                  className={
+                    language === "ar" ? "items-start" : "items-end"
+                  }
+                >
                   <Text className="text-orange-600 font-bold text-sm">
                     {t("details.you are doing great")}
                   </Text>
@@ -288,17 +386,16 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
             </View>
           )}
 
-          {/* قسم الأولوية */}
-          <View className="mb-6">
+          {/* الأولوية */}
+          <View className="mb-5">
             <Text
-              className={`font-bold mb-2 ${accentText} ${language === "ar" ? "text-left" : "text-right"}`}
+              className={`font-bold mb-2 ${accentText} ${
+                language === "ar" ? "text-left" : "text-right"
+              }`}
             >
               {t("details.change priority")}
             </Text>
-            <View
-              className="justify-between"
-              style={{ flexDirection: language === "ar" ? "row" : "row-reverse" }}
-            >
+            <View className="flex-row justify-between gap-1.5">
               {(
                 [
                   { value: "none", label: t("priority.none") },
@@ -316,15 +413,17 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
                         ? updateHabit(item.id, { priority: opt.value })
                         : updateTask(item.id, { priority: opt.value })
                     }
-                    className={`flex-1 px-3 py-2 mx-1 rounded-2xl items-center border ${
-                      isSelected
-                        ? `border-transparent ${activePill}`
-                        : unselectedPill
-                    }`}
-                    style={isSelected ? activePillStyle : undefined}
+                    className="flex-1 px-2 py-2.5 rounded-2xl items-center"
+                    style={isSelected ? activeGlassPillStyle : glassFieldStyle}
                   >
                     <Text
-                      className={`text-xs font-bold ${isSelected ? activePillText : isDarkMode ? mc.darkInteractiveText : "text-slate-700"}`}
+                      numberOfLines={1}
+                      className="text-xs font-bold"
+                      style={
+                        isSelected
+                          ? { color: activePillTextColor }
+                          : textColorStyle
+                      }
                     >
                       {opt.label}
                     </Text>
@@ -334,48 +433,69 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
             </View>
           </View>
 
-          {/* قسم تغيير التاريخ والوقت (صف أفقي واحد) */}
-          <View className="flex-row gap-3 mb-6">
+          {/* التاريخ والوقت مع ملخص القيمة الحالية */}
+          <View className="flex-row gap-3 mb-5">
             <Pressable
               onPress={() => dateSheetRef.current?.present()}
-              className={`flex-1 gap-2 p-3 rounded-2xl items-center justify-center ${softBoxBg}`}
+              className="flex-1 gap-1.5 p-3.5 rounded-2xl items-center justify-center"
+              style={glassFieldStyle}
             >
-              <Calendar size={20} color={isDarkMode ? iconColor : "#334155"} />
-              <Text className={`font-bold text-center ${isDarkMode ? accentText : "text-slate-700"}`}>
+              <Calendar size={20} color={iconColor} />
+              <Text className={`font-bold text-center text-sm ${accentText}`}>
                 {t("details.date")}
               </Text>
+              <Text
+                numberOfLines={1}
+                className="text-xs font-semibold"
+                style={mutedTextStyle}
+              >
+                {dateSummary}
+              </Text>
             </Pressable>
+
             <Pressable
               onPress={() => timeSheetRef.current?.present()}
-              className={`flex-1 gap-2 p-3 rounded-2xl items-center justify-center ${softBoxBg}`}
+              className="flex-1 gap-1.5 p-3.5 rounded-2xl items-center justify-center"
+              style={glassFieldStyle}
             >
-              <Clock size={20} color={isDarkMode ? iconColor : "#334155"} />
-              <Text className={`font-bold text-center ${isDarkMode ? accentText : "text-slate-700"}`}>
+              <Clock size={20} color={iconColor} />
+              <Text className={`font-bold text-center text-sm ${accentText}`}>
                 {t("details.time")}
+              </Text>
+              <Text
+                numberOfLines={1}
+                className="text-xs font-semibold"
+                style={mutedTextStyle}
+              >
+                {timeSummary || "—"}
               </Text>
             </Pressable>
           </View>
 
-          {/* زر الحذف في الأسفل */}
+          {/* زر الحذف */}
           <TouchableOpacity
             onPress={() => setDeleteModalVisible(true)}
-            className={
-              "mt-auto p-4 rounded-2xl items-center justify-center " +
-              (isDarkMode ? " bg-red-600/30" : " bg-red-100") +
-              (language === "ar" ? " flex-row" : " flex-row-reverse")
-            }
+            className={`mt-auto p-4 rounded-2xl items-center justify-center ${
+              isDarkMode ? "bg-red-600/30" : "bg-red-100"
+            } ${language === "ar" ? "flex-row" : "flex-row-reverse"}`}
+            style={{
+              borderWidth: 1,
+              borderColor: isDarkMode
+                ? "rgba(248, 113, 113, 0.25)"
+                : "rgba(239, 68, 68, 0.2)",
+            }}
           >
             <Text
-              className={
-                "text-red-600 font-bold" +
-                (language === "ar" ? " mr-2" : " ml-2")
-              }
+              className={`text-red-600 font-bold ${
+                language === "ar" ? "mr-2" : "ml-2"
+              }`}
             >
               {t("details.delete")}
             </Text>
             <Ionicons name="trash-outline" size={20} color="#EF4444" />
           </TouchableOpacity>
         </BottomSheetView>
+
         <ConfirmationModal
           isVisible={deleteModalVisible}
           title={t("details.delete")}
@@ -383,6 +503,7 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
           onConfirm={handleDelete}
           onCancel={() => setDeleteModalVisible(false)}
         />
+
         <DateSheet
           type={isHabit ? "habit" : "task"}
           ref={dateSheetRef}
@@ -414,6 +535,7 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
             }
           }}
         />
+
         <TimeSheet
           ref={timeSheetRef}
           initialTimeValue={
@@ -463,6 +585,5 @@ export const DetailsSheet = forwardRef<BottomSheetModal, DetailsSheetProps>(
   },
 );
 
+DetailsSheet.displayName = "DetailsSheet";
 export default DetailsSheet;
-const displayName = "DetailsSheet";
-DetailsSheet.displayName = displayName;

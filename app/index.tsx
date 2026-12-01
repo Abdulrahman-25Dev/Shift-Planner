@@ -149,7 +149,7 @@ export default function Index() {
     user?.username ||
     t("home.guestName");
 
-  const openAddTaskSheet = () => bottomSheetRef.current?.snapToIndex(0);
+  const openAddTaskSheet = () => bottomSheetRef.current?.present();
   const handleOpenDetails = (id: string) => {
     setSelectedId(id);
     detailsSheetRef.current?.present();

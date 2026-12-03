@@ -107,9 +107,12 @@ export default function AboutApp() {
 
   const screenColor = isDarkMode ? "#0F172A" : "#F7F8FC";
 
-  const cardBg = isDarkMode ? mc.darkCard : "bg-white";
-
-  const cardBorder = isDarkMode ? mc.darkAccentBorder : "border-gray-200/50";
+  const cardSurfaceColor = isDarkMode
+    ? "rgba(255,255,255,0.03)"
+    : "rgba(0,0,0,0.03)";
+  const cardSurfaceBorderColor = isDarkMode
+    ? "rgba(255,255,255,0.07)"
+    : "rgba(0,0,0,0.07)";
 
   const accentText = isDarkMode ? mc.darkInteractiveText : mc.textHeader;
 
@@ -261,7 +264,11 @@ export default function AboutApp() {
             return (
               <View
                 key={tech.name}
-                className={`w-[47%] ${cardBg} ${cardBorder} p-3 rounded-3xl items-center justify-center`}
+                className="w-[47%] border p-3 rounded-3xl items-center justify-center"
+                style={{
+                  backgroundColor: cardSurfaceColor,
+                  borderColor: cardSurfaceBorderColor,
+                }}
               >
                 <TechIcon size={24} color={accentHex} />
                 <Text
@@ -290,7 +297,11 @@ export default function AboutApp() {
               )
             }
             activeOpacity={0.8}
-            className={`${cardBg} ${cardBorder} rounded-2xl p-5 flex-row items-center justify-between mb-3`}
+            className="border rounded-2xl p-5 flex-row items-center justify-between mb-3"
+            style={{
+              backgroundColor: cardSurfaceColor,
+              borderColor: cardSurfaceBorderColor,
+            }}
           >
             <View
               className={`flex-row items-center flex-1 ${language === "ar" ? "flex-row" : "flex-row-reverse"}`}
@@ -318,7 +329,11 @@ export default function AboutApp() {
               )
             }
             activeOpacity={0.8}
-            className={`${cardBg} ${cardBorder} rounded-2xl p-5 flex-row items-center justify-between`}
+            className="border rounded-2xl p-5 flex-row items-center justify-between"
+            style={{
+              backgroundColor: cardSurfaceColor,
+              borderColor: cardSurfaceBorderColor,
+            }}
           >
             <View
               className={`flex-row items-center flex-1 ${language === "ar" ? "flex-row" : "flex-row-reverse"}`}

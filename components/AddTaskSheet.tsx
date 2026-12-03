@@ -53,7 +53,7 @@ export const AddTaskSheet = forwardRef(
     const { addTask, addHabit, isDarkMode, language } = useAppStore();
     const { palette } = useModeTheme();
 
-    const snapPoints = useMemo(() => ["55%", "88%"], []);
+    const snapPoints = useMemo(() => ["50%", "88%"], []);
 
     const renderBackdrop = useCallback(
       (props: any) => (
@@ -315,10 +315,13 @@ export const AddTaskSheet = forwardRef(
             ) : (
               <TouchableOpacity
                 onPress={() => setShowDescription(true)}
-                className="self-start px-3.5 py-2 rounded-xl mb-3"
+                className="w-full px-3.5 py-2 rounded-xl mb-3"
                 style={glassFieldStyle}
               >
-                <RNText className="text-xs font-bold" style={textColorStyle}>
+                <RNText
+                  className="text-center text-xs font-bold"
+                  style={textColorStyle}
+                >
                   +{" "}
                   {type === "task"
                     ? t("details.description task")

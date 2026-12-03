@@ -75,9 +75,7 @@ const ShowAll = () => {
 
   const bottomSheetRef = useRef<BottomSheetModal>(null);
 
-  const openAddTaskSheet = () => {
-    bottomSheetRef.current?.snapToIndex(0);
-  };
+  const openAddTaskSheet = () => bottomSheetRef.current?.present();
 
   const renderTasks = ({ item }: { item: Task }) => {
     const dateSource = item.dueDate
@@ -188,28 +186,17 @@ const ShowAll = () => {
         className="mb-2 items-center gap-4 rounded-2xl border px-3 py-3"
         style={{
           flexDirection: "row",
-          direction: "ltr",
+          direction: language === "ar" ? "ltr" : undefined,
           backgroundColor: surfaceColor,
           borderColor: surfaceBorderColor,
         }}
       >
-        {language === "ar" ? (
-          <>
-            <View className="flex-row items-center gap-3">
-              {deleteButton}
-              {completionButton}
-            </View>
-            {taskDetails}
-            {priorityIndicator}
-          </>
-        ) : (
-          <>
-            {completionButton}
-            {priorityIndicator}
-            {taskDetails}
-            {deleteButton}
-          </>
-        )}
+        <View className="flex-row items-center gap-3">
+          {completionButton}
+          {deleteButton}
+        </View>
+        {taskDetails}
+        {priorityIndicator}
       </View>
     );
   };
@@ -301,27 +288,27 @@ const ShowAll = () => {
     );
     const completionButton = (
       <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: completed }}
-          accessibilityLabel={item.title}
-          onPress={() => completeHabit(item.id)}
-          hitSlop={8}
-          className="h-9 w-9 items-center justify-center rounded-full border-2"
-          style={{
-            borderColor: completed
-              ? palette.accent
-              : isDarkMode
-                ? "rgba(255,255,255,0.3)"
-                : "rgba(0,0,0,0.25)",
-            backgroundColor: completed ? palette.accent : "transparent",
-          }}
-        >
-          {completed && (
-            <Check
-              size={18}
-              color={isDarkMode ? palette.header : palette.accentText}
-            />
-          )}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: completed }}
+        accessibilityLabel={item.title}
+        onPress={() => completeHabit(item.id)}
+        hitSlop={8}
+        className="h-9 w-9 items-center justify-center rounded-full border-2"
+        style={{
+          borderColor: completed
+            ? palette.accent
+            : isDarkMode
+              ? "rgba(255,255,255,0.3)"
+              : "rgba(0,0,0,0.25)",
+          backgroundColor: completed ? palette.accent : "transparent",
+        }}
+      >
+        {completed && (
+          <Check
+            size={18}
+            color={isDarkMode ? palette.header : palette.accentText}
+          />
+        )}
       </Pressable>
     );
     const deleteButton = (
@@ -375,28 +362,17 @@ const ShowAll = () => {
         className="mb-2 items-center gap-4 rounded-2xl border px-3 py-3"
         style={{
           flexDirection: "row",
-          direction: "ltr",
+          direction: language === "ar" ? "ltr" : undefined,
           backgroundColor: surfaceColor,
           borderColor: surfaceBorderColor,
         }}
       >
-        {language === "ar" ? (
-          <>
-            <View className="flex-row items-center gap-3">
-              {deleteButton}
-              {completionButton}
-            </View>
-            {habitDetails}
-            {flameIcon}
-          </>
-        ) : (
-          <>
-            {flameIcon}
-            {habitDetails}
-            {completionButton}
-            {deleteButton}
-          </>
-        )}
+        <View className="flex-row items-center gap-3">
+          {completionButton}
+          {deleteButton}
+        </View>
+        {habitDetails}
+        {flameIcon}
       </View>
     );
   };
